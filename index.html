@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Poppy Playtime Викторина • Малина Легенда</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Creepster&family=Press+Start+2P&display=swap');
+        body { margin:0; background:#0a0015; color:#ff00aa; font-family:'Creepster', cursive; overflow:hidden; height:100vh; }
+        #header { position:absolute; top:10px; right:20px; font-size:1.8rem; color:#00ffff; text-shadow:0 0 15px #00ffff; z-index:100; }
+        #menu, #quiz, #minigame-mommy, #minigame-catnap { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; background:rgba(0,0,0,0.85); z-index:10; }
+        #menu h1 { font-size:6rem; margin:0; text-shadow:0 0 40px #ff00aa, 0 0 80px #00ffff; animation:pulse 3s infinite; }
+        button { background:#220033; border:5px solid #ff00aa; color:#00ffff; padding:20px 60px; margin:15px; font-size:2.5rem; cursor:pointer; transition:0.4s; border-radius:20px; }
+        button:hover { background:#ff00aa; color:#000; transform:scale(1.1); box-shadow:0 0 50px #00ffff; }
+        .mode-container { display:flex; flex-wrap:wrap; justify-content:center; gap:30px; margin:40px; }
+        .mode-btn { width:380px; height:220px; background:#111133; border:4px solid #00ffff; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; transition:0.3s; position:relative; font-size:2rem; overflow:hidden; }
+        .mode-btn img { width:85%; height:70%; object-fit:contain; filter:drop-shadow(0 0 20px #ff00aa); }
+        .mode-btn:hover { transform:scale(1.08); box-shadow:0 0 60px #ff00aa; }
+        .locked { opacity:0.5; pointer-events:none; }
+        .locked::after { content:"🔒 СКОРО ВЫЙДЕТ"; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:2.5rem; color:#ff0000; text-shadow:0 0 20px #ff0000; background:rgba(0,0,0,0.7); padding:20px; border-radius:15px; }
+        #quiz { display:none; }
+        #question { font-size:3.2rem; margin:30px; text-align:center; max-width:90%; }
+        .answer-btn { font-size:2.2rem; padding:18px 50px; margin:12px; width:65%; }
+        #hearts { font-size:4rem; color:#ff0000; margin:20px; }
+        #correct-flash { position:fixed; inset:0; background:rgba(0,255,0,0); pointer-events:none; transition:background 0.4s; z-index:50; }
+        #scary-huggy { position:fixed; inset:0; background:rgba(0,0,0,0.9); display:none; align-items:center; justify-content:center; z-index:100; }
+        #scary-huggy img { width:60%; max-height:80vh; animation:jump 0.6s; }
+        @keyframes jump { 0%,100% {transform:translateY(0);} 50% {transform:translateY(-80px);} }
+        #settings-modal { position:fixed; inset:0; background:rgba(0,0,0,0.9); display:none; align-items:center; justify-content:center; z-index:200; }
+        #settings-modal div { background:#220033; padding:60px; border:6px solid #00ffff; border-radius:30px; text-align:center; }
+        input[type=range] { width:400px; height:20px; }
+        canvas { border:5px solid; image-rendering:pixelated; }
+        #distance, #points { font-size:3rem; color:#ffff00; margin:20px; text-shadow:0 0 20px #ffff00; }
+        @keyframes pulse { 0%,100% {opacity:1;} 50% {opacity:0.7;} }
+    </style>
+</head>
+<body>
+
+<div id="header">Малина Легенда<br>создано Малиной Легендой</div>
+<div id="correct-flash"></div>
+
+<div id="menu">
+    <h1>POPPY PLAYTIME<br>ВИКТОРИНА</h1>
+    <button onclick="showModes()">НАЧАТЬ ИГРУ</button>
+    <button onclick="document.getElementById('settings-modal').style.display='flex'">НАСТРОЙКИ</button>
+    <button onclick="if(confirm('Выйти?')) window.close()">ВЫЙТИ</button>
+</div>
+
+<div id="modes" style="display:none;">
+    <h2 style="font-size:4.5rem; margin:30px;">Выбери испытание</h2>
+    <div class="mode-container">
+        <div class="mode-btn" onclick="startQuiz()">
+            <img src="huggy-grok.png" alt="Хаги-Ваги">
+            ХАГИ-ВАГИ
+        </div>
+        <div class="mode-btn" onclick="startMommyGame()">
+            <img src="mommy-grok.png" alt="Мама">
+            МАМА ДЛИННЫЕ НОГИ
+        </div>
+        <div class="mode-btn" onclick="startCatnapGame()">
+            <img src="catnap-grok.png" alt="КэтНэп">
+            КЭТНЭП
+        </div>
+    </div>
+    <div class="mode-container" style="margin-top:60px;">
+        <div class="mode-btn locked"><div style="font-size:3rem;">?</div>СКОРО ВЫЙДЕТ</div>
+        <div class="mode-btn locked"><div style="font-size:3rem;">?</div>СКОРО ВЫЙДЕТ</div>
+    </div>
+    <button onclick="document.getElementById('modes').style.display='none'; document.getElementById('menu').style.display='flex';" style="margin-top:40px;">НАЗАД</button>
+</div>
+
+<div id="quiz" style="display:none;">
+    <div id="hearts">❤️❤️❤️</div>
+    <div id="question"></div>
+    <div id="answers"></div>
+</div>
+
+<div id="minigame-mommy" style="display:none; background:#220000;">
+    <canvas id="canvas-mommy" width="1200" height="700"></canvas>
+    <div id="distance">РАССТОЯНИЕ: 0 м (WASD: A/D — влево/вправо, W — прыжок)</div>
+</div>
+
+<div id="minigame-catnap" style="display:none; background:#330033;">
+    <canvas id="canvas-catnap" width="1200" height="700"></canvas>
+    <div id="points">ОЧКИ: 0</div>
+</div>
+
+<div id="scary-huggy">
+    <img src="scary-huggy-grok.png" alt="ХАГИ СКРИМЕР">
+</div>
+
+<div id="settings-modal">
+    <div>
+        <h2>НАСТРОЙКИ</h2>
+        <p>Громкость:</p>
+        <input type="range" id="volume" min="0" max="100" value="50">
+        <div id="volume-value">50%</div><br><br>
+        <button onclick="saveVolume()">СОХРАНИТЬ</button>
+        <button onclick="document.getElementById('settings-modal').style.display='none'">ЗАКРЫТЬ</button>
+    </div>
+</div>
+
+<script>
+const questions = [ /* те же 10 вопросов, как в первой версии */ 
+    { q: "Как зовут компанию-производителя игрушек?", a: ["Playtime Co.", "ToyFun Inc.", "HappyPlay"], correct: 0 },
+    { q: "Кто главный антагонист Главы 1?", a: ["Huggy Wuggy", "Mommy Long Legs", "CatNap"], correct: 0 },
+    { q: "Какой инструмент использует игрок?", a: ["GrabPack", "Flashlight", "KeyCard"], correct: 0 },
+    { q: "Где происходит погоня от Huggy Wuggy?", a: ["Вентиляция", "Игровая комната", "Офис"], correct: 0 },
+    { q: "Какой цвет у Mommy Long Legs?", a: ["Розовый", "Синий", "Фиолетовый"], correct: 0 },
+    { q: "Что делает Mommy в мини-играх?", a: ["Убивает игрушек", "Помогает игроку", "Поёт песни"], correct: 0 },
+    { q: "Кто главный антагонист Главы 3?", a: ["CatNap", "Mommy Long Legs", "DogDay"], correct: 0 },
+    { q: "Какой газ выпускает CatNap?", a: ["Красный дым", "Зелёный газ", "Синий туман"], correct: 0 },
+    { q: "Кого почитает CatNap как бога?", a: ["Prototype", "Poppy", "Huggy Wuggy"], correct: 0 },
+    { q: "Как зовут игрушку, которую нужно спасти в Главе 1?", a: ["Poppy", "Mommy", "CatNap"], correct: 0 }
+];
+
+let currentQ = 0, lives = 3;
+let volume = 0.5;
+
+// Викторина (первая версия)
+function startQuiz() { /* без изменений */ 
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('modes').style.display = 'none';
+    document.getElementById('quiz').style.display = 'flex';
+    currentQ = 0; lives = 3;
+    document.getElementById('hearts').textContent = '❤️'.repeat(lives);
+    loadQuestion();
+}
+function loadQuestion() { /* без изменений */ 
+    if (currentQ >= questions.length) { alert("ПОБЕДА! ..."); backToMenu(); return; }
+    const q = questions[currentQ];
+    document.getElementById('question').textContent = q.q;
+    const ansDiv = document.getElementById('answers');
+    ansDiv.innerHTML = '';
+    q.a.forEach((text, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'answer-btn';
+        btn.textContent = text;
+        btn.onclick = () => checkAnswer(i === q.correct);
+        ansDiv.appendChild(btn);
+    });
+}
+function checkAnswer(isCorrect) { /* без изменений */ 
+    if (isCorrect) {
+        document.getElementById('correct-flash').style.background = 'rgba(0,255,0,0.4)';
+        setTimeout(() => document.getElementById('correct-flash').style.background = 'rgba(0,255,0,0)', 400);
+        currentQ++;
+        loadQuestion();
+    } else {
+        lives--;
+        document.getElementById('hearts').textContent = '❤️'.repeat(lives);
+        document.getElementById('scary-huggy').style.display = 'flex';
+        setTimeout(() => document.getElementById('scary-huggy').style.display = 'none', 1200);
+        if (lives <= 0) {
+            setTimeout(() => { alert("ХАГИ ПОЙМАЛ ТЕБЯ!"); backToMenu(); }, 1300);
+        } else {
+            currentQ = 0;
+            loadQuestion();
+        }
+    }
+}
+
+// МИНИ-ИГРА МАМА — SUBWAY SURFERS + WASD
+function startMommyGame() {
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('modes').style.display = 'none';
+    document.getElementById('minigame-mommy').style.display = 'flex';
+    
+    const canvas = document.getElementById('canvas-mommy');
+    const ctx = canvas.getContext('2d');
+    let playerLane = 1;
+    let playerY = 500;
+    let isJumping = false;
+    let jumpVelocity = 0;
+    let distance = 0;
+    let obstacles = [];
+    let speed = 6;
+
+    // УПРАВЛЕНИЕ WASD
+    document.addEventListener('keydown', e => {
+        const k = e.key.toLowerCase();
+        if (k === 'a' && playerLane > 0) playerLane--;
+        if (k === 'd' && playerLane < 2) playerLane++;
+        if (k === 'w' && !isJumping) {
+            isJumping = true;
+            jumpVelocity = -18;
+        }
+    });
+
+    function spawnObstacle() {
+        const lane = Math.floor(Math.random() * 3);
+        obstacles.push({lane: lane, y: -50, size: 60});
+    }
+    setInterval(() => { if (Math.random() < 0.8) spawnObstacle(); }, 650);
+
+    function gameLoop() {
+        if (document.getElementById('minigame-mommy').style.display !== 'flex') return;
+        ctx.clearRect(0, 0, 1200, 700);
+
+        // фон и полосы
+        ctx.fillStyle = '#220000'; ctx.fillRect(0,0,1200,700);
+        ctx.fillStyle = '#333300'; ctx.fillRect(0,520,1200,180);
+        ctx.strokeStyle = '#ffff00'; ctx.lineWidth = 8;
+        for (let i = 1; i < 3; i++) {
+            ctx.beginPath(); ctx.moveTo(300*i + 150, 0); ctx.lineTo(300*i + 150, 700); ctx.stroke();
+        }
+
+        let playerX = 250 + playerLane * 300;
+        if (isJumping) {
+            playerY += jumpVelocity;
+            jumpVelocity += 0.9;
+            if (playerY >= 500) { playerY = 500; isJumping = false; }
+        }
+        ctx.fillStyle = '#00ffaa';
+        ctx.fillRect(playerX-30, playerY-50, 60, 90);
+
+        // Мама в фоне
+        ctx.fillStyle = '#ff1493';
+        ctx.fillRect(80, 120 + Math.sin(distance/10)*10, 90, 220);
+
+        // преграды
+        for (let ob of obstacles) {
+            let obX = 250 + ob.lane * 300;
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(obX-35, ob.y, 70, ob.size);
+            ob.y += speed;
+
+            if (ob.y + ob.size > playerY-40 && ob.y < playerY+40 && ob.lane === playerLane && !isJumping) {
+                alert("ПРЕГРАДА УДАРИЛА! Мама поймала тебя 😭");
+                backToMenu();
+                return;
+            }
+        }
+        obstacles = obstacles.filter(ob => ob.y < 750);
+
+        distance += 0.25;
+        document.getElementById('distance').textContent = `РАССТОЯНИЕ: ${distance.toFixed(1)} м (WASD)`;
+        speed = 6 + distance / 80;
+
+        requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+}
+
+// МИНИ-ИГРА КЭТНЭП — теперь конец игры, если монстрики до пола
+function startCatnapGame() {
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('modes').style.display = 'none';
+    document.getElementById('minigame-catnap').style.display = 'flex';
+    const canvas = document.getElementById('canvas-catnap');
+    const ctx = canvas.getContext('2d');
+    let points = 0;
+    let enemies = [];
+
+    canvas.onclick = e => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        enemies = enemies.filter(en => Math.hypot(en.x-mx, en.y-my) > 40);
+        if (enemies.length < 5) points += 10;
+        document.getElementById('points').textContent = `ОЧКИ: ${points}`;
+    };
+
+    function spawnEnemy() { enemies.push({x: Math.random()*1200, y: Math.random()*200 + 50, size: 30}); }
+    setInterval(spawnEnemy, 1500);
+
+    function loop() {
+        if (document.getElementById('minigame-catnap').style.display !== 'flex') return;
+        ctx.clearRect(0,0,1200,700);
+
+        ctx.fillStyle = '#800080'; ctx.fillRect(550, 50, 100, 100);
+        ctx.fillStyle = 'rgba(255,0,0,0.4)'; ctx.fillRect(0,0,1200,300);
+
+        enemies.forEach(en => {
+            ctx.fillStyle = '#ff0000';
+            ctx.fillRect(en.x-en.size/2, en.y-en.size/2, en.size, en.size);
+            en.y += 2;
+        });
+
+        // НОВОЕ: если монстрик добрался до пола — конец игры!
+        if (enemies.some(en => en.y >= 700)) {
+            alert("МОНСТРИКИ ДОБРАЛИСЬ ДО ПОЛА! КэтНэп победил 😱");
+            backToMenu();
+            return;
+        }
+
+        enemies = enemies.filter(en => en.y < 700);
+        requestAnimationFrame(loop);
+    }
+    loop();
+}
+
+function backToMenu() {
+    document.getElementById('quiz').style.display = 'none';
+    document.getElementById('minigame-mommy').style.display = 'none';
+    document.getElementById('minigame-catnap').style.display = 'none';
+    document.getElementById('scary-huggy').style.display = 'none';
+    document.getElementById('menu').style.display = 'flex';
+    document.getElementById('modes').style.display = 'none';
+}
+
+function showModes() {
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('modes').style.display = 'flex';
+}
+
+function saveVolume() {
+    volume = document.getElementById('volume').value / 100;
+    document.getElementById('volume-value').textContent = `${Math.round(volume*100)}%`;
+    alert("Громкость сохранена!");
+    document.getElementById('settings-modal').style.display = 'none';
+}
+</script>
+</body>
+</html>
